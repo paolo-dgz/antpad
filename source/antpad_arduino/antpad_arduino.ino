@@ -1,6 +1,7 @@
 #include <Bluepad32.h>
 #include <EEPROM.h>
 #include <uni.h>  // for the allowlist APIs
+#include <uni.h>  // for the allowlist APIs
 #include "src/ledUtility/ledUtility.h"
 #include "eeprom_utils.h"
 
@@ -13,6 +14,7 @@
 #define C3SUPERMINI_CORE  //for asd i robottari shield
 //#define C3SUPERMINI_DRV8833 //please navigate to /src/C3superminiDrv8833Board/C3superminiDrv8833Board.h to know drv8833 and servo pins layout
 //#define ESP32S3_RAC //please navigate to src/ESP32S3RACBoard/RACPinouts.h to chose board version, default is 5.0
+#define C3_DESC
 //#define CUSTOM_BOARD //please implement behaviour in /src/CustomBoard
 
 /*
@@ -35,6 +37,11 @@ C3superminiDRV8833Board RobotBoard;
 #ifdef ESP32S3_RAC
 #include "src/ESP32S3RACBoard/ESP32S3RACBoard.h"
 ESP32S3RACBoard RobotBoard;
+#endif
+
+#ifdef C3_DESC
+#include "src/C3DescBoard/C3DescBoard.h"
+C3DescBoard RobotBoard;
 #endif
 
 #ifdef CUSTOM_BOARD
@@ -269,6 +276,13 @@ void processController() {
   motRSpeed = rightMixedSpeed;
   motLSpeed = leftMixedSpeed;
 
+
+#ifdef C33_DESC
+  motRSpeed = map(steeringVal, -508, 508, -512, 512);
+  motRSpeed = constrain(motRSpeed, -512, 512);
+  motLSpeed = map(acceleratorVal, -508, 508, -512, 512);
+  motLSpeed = constrain(motLSpeed, -512, 512);
+#endif
 
   //weaps
   int servoAVal = ChannelMap.servo_0 != 0 ? ch_vals[ChannelMap.servo_0] : 0;
