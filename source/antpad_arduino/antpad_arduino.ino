@@ -1,16 +1,19 @@
-#define RAC41
 #include <Bluepad32.h>
 #include <EEPROM.h>
-#include <uni.h>   // for the allowlist APIs
+#include <uni.h>  // for the allowlist APIs
 #include "src/ledUtility/ledUtility.h"
 #include "eeprom_utils.h"
 
-//uncomment the following line depening on your hardware, if custom use files in /src/CustomBoard to implement your layout but keep menu, failsafe and mixing behaviour
+// uncomment the following line depending on your hardware,
+// for custom hardware use files in /src/CustomBoard to implement your layout but keep menu, failsafe and mixing behaviour
 
-#define C3SUPERMINI_CORE //for asd i robottari shield
+//ATTENTION: before using asd i robottari shield follow instructions 
+// in docs/fix_motor_glitch.md to prevent motor movements while uploading code
+
+#define C3SUPERMINI_CORE  //for asd i robottari shield
 //#define C3SUPERMINI_DRV8833 //please navigate to /src/C3superminiDrv8833Board/C3superminiDrv8833Board.h to know drv8833 and servo pins layout
 //#define ESP32S3_RAC //please navigate to src/ESP32S3RACBoard/RACPinouts.h to chose board version, default is 5.0
-//#define CUSTOM_BOARD
+//#define CUSTOM_BOARD //please implement behaviour in /src/CustomBoard
 
 /*
 naming convention
@@ -176,97 +179,102 @@ void dumpGamepad(ControllerPtr ctl) {
 }
 
 void processController() {
-  //dumpGamepad(RemoteController);
+  dumpGamepad(RemoteController);
 
-  ch_vals[1] = constrain(-RemoteController->axisRY() * RemoteConfig.ch1_dir, -508, 508);
-  ch_vals[2] = constrain(RemoteController->axisRX() * RemoteConfig.ch2_dir, -508, 508);
+  ch_vals[1] = constrain(RemoteController->axisRX() * RemoteConfig.ch1_dir, -508, 508);
+  ch_vals[2] = constrain(-RemoteController->axisRY() * RemoteConfig.ch2_dir, -508, 508);
   ch_vals[3] = constrain(-RemoteController->axisY() * RemoteConfig.ch3_dir, -508, 508);
   ch_vals[4] = constrain(RemoteController->axisX() * RemoteConfig.ch4_dir, -508, 508);
   ch_vals[5] = 508 * RemoteController->l1() - 508 * RemoteController->r1();
   ch_vals[6] = -RemoteController->throttle() + RemoteController->brake();
 
   if (RemoteConfig.swap_sticks) {
+    //left handed drive
     ch_vals[3] = constrain(-RemoteController->axisRY() * RemoteConfig.ch1_dir, -508, 508);
     ch_vals[4] = constrain(RemoteController->axisRX() * RemoteConfig.ch2_dir, -508, 508);
-    ch_vals[1] = constrain(-RemoteController->axisY() * RemoteConfig.ch3_dir, -508, 508);
-    ch_vals[2] = constrain(RemoteController->axisX() * RemoteConfig.ch4_dir, -508, 508);
+    ch_vals[1] = constrain(RemoteController->axisX() * RemoteConfig.ch3_dir, -508, 508);
+    ch_vals[2] = constrain(-RemoteController->axisY() * RemoteConfig.ch4_dir, -508, 508);
     ch_vals[5] = 508 * RemoteController->r1() - 508 * RemoteController->l1();
     ch_vals[6] = RemoteController->throttle() - RemoteController->brake();
   }
 
-
-  if (abs(ch_vals[1]) < 50) {
+  //deadzones
+  if (abs(ch_vals[1]) < 10) {
     ch_vals[1] = 0;
   }
-  if (abs(ch_vals[2]) < 50) {
+  if (abs(ch_vals[2]) < 10) {
     ch_vals[2] = 0;
   }
-  if (abs(ch_vals[3]) < 50) {
+  if (abs(ch_vals[3]) < 10) {
     ch_vals[3] = 0;
   }
-  if (abs(ch_vals[4]) < 50) {
+  if (abs(ch_vals[4]) < 10) {
     ch_vals[4] = 0;
   }
-
-  if (abs(ch_vals[6]) < 50) {
+  if (abs(ch_vals[6]) < 10) {
     ch_vals[6] = 0;
   }
 
+  //overrides
   if (ch_vals[6] != 0) {
-    ch_vals[3] = ch_vals[6]/4;
+    ch_vals[ChannelMap.servo_0] = ch_vals[6] / 4;
   }
-
   if (ch_vals[5] != 0) {
-    ch_vals[3] = ch_vals[5];
+    ch_vals[ChannelMap.servo_0] = ch_vals[5];
   }
-  
 
   if (!RemoteConfig.ch3_centered) {
+    //use only half ch3 stick movement to control a servo
     int temp_ch3 = ch_vals[3];
     temp_ch3 = constrain(temp_ch3, 0, 508);
     temp_ch3 = map(temp_ch3, 0, 508, -508, 508);
     ch_vals[3] = temp_ch3;
   }
-
-
-  int steeringVal = ChannelMap.accelerator != 0 ? ch_vals[ChannelMap.accelerator] : 0;
-  int acceleratorVal = ChannelMap.steering != 0 ? ch_vals[ChannelMap.steering] : 0;
-  int servoAVal = ChannelMap.servo_0 != 0 ? ch_vals[ChannelMap.servo_0] : 0;
-  int servoBVal = ChannelMap.servo_1 != 0 ? ch_vals[ChannelMap.servo_1] : 0;
-  int motorRVal = ChannelMap.motor_r != 0 ? ch_vals[ChannelMap.motor_r] : 0;
-  int motorLVal = ChannelMap.motor_l != 0 ? ch_vals[ChannelMap.motor_l] : 0;
-  int motorWVal = ChannelMap.motor_w != 0 ? ch_vals[ChannelMap.motor_w] : 0;
   //Serial.printf("ch1 %d ch2 %d ch3 %d ch4 %d ch5 %d ch6 %d \n",ch_vals[1],ch_vals[2],ch_vals[3],ch_vals[4],ch_vals[5],ch_vals[6]);
 
-
+  int acceleratorVal = ChannelMap.accelerator != 0 ? ch_vals[ChannelMap.accelerator] : 0;
+  int steeringVal = ChannelMap.steering != 0 ? ch_vals[ChannelMap.steering] : 0;
+  int motorRVal = ChannelMap.motor_r != 0 ? ch_vals[ChannelMap.motor_r] : 0;
+  int motorLVal = ChannelMap.motor_l != 0 ? ch_vals[ChannelMap.motor_l] : 0;
 
   int leftMixedSpeed = acceleratorVal + steeringVal;
   int rightMixedSpeed = acceleratorVal - steeringVal;
 
-  // in some cases the max is 100, in some cases it is 200
-  // let's factor in the difference so the max is always 200
-  int diff = abs(abs(acceleratorVal) - abs(steeringVal));
-  leftMixedSpeed = leftMixedSpeed < 0 ? leftMixedSpeed - diff : leftMixedSpeed + diff;
-  rightMixedSpeed = rightMixedSpeed < 0 ? rightMixedSpeed - diff : rightMixedSpeed + diff;
+  if (ChannelMap.accelerator != 0 && ChannelMap.steering != 0) {
+    //proportional steering mode
+    // in some cases the max is 100, in some cases it is 200
+    // let's factor in the difference so the max is always 200
+    int diff = abs(abs(acceleratorVal) - abs(steeringVal));
+    leftMixedSpeed = leftMixedSpeed < 0 ? leftMixedSpeed - diff : leftMixedSpeed + diff;
+    rightMixedSpeed = rightMixedSpeed < 0 ? rightMixedSpeed - diff : rightMixedSpeed + diff;
 
-  //Map from ±200 to ± 100 or whatever range you need
-  leftMixedSpeed = map(leftMixedSpeed, -1016, 1016, -512, 512);
-  rightMixedSpeed = map(rightMixedSpeed, -1016, 1016, -512, 512);
+    //Map from ±200 to ± 100 or whatever range you need
+    leftMixedSpeed = map(leftMixedSpeed, -1016, 1016, -512, 512);
+    rightMixedSpeed = map(rightMixedSpeed, -1016, 1016, -512, 512);
 
-  //constrain
-  rightMixedSpeed = constrain(rightMixedSpeed, -512, 512);
-  leftMixedSpeed = constrain(leftMixedSpeed, -512, 512);
+    //constrain
+    rightMixedSpeed = constrain(rightMixedSpeed, -512, 512);
+    leftMixedSpeed = constrain(leftMixedSpeed, -512, 512);
+  } else {
+    //tank steering mode
+
+    motorRVal = map(motorRVal, -508, 508, -512, 512);
+    motorLVal = map(motorRVal, -508, 508, -512, 512);
+
+    rightMixedSpeed = constrain(motorRVal, -512, 512);
+    leftMixedSpeed = constrain(motorLVal, -512, 512);
+  }
 
   //assign
   motRSpeed = rightMixedSpeed;
   motLSpeed = leftMixedSpeed;
-  if (RemoteConfig.swap_lr_motors) {
-    motLSpeed = rightMixedSpeed;
-    motRSpeed = leftMixedSpeed;
-  }
 
 
   //weaps
+  int servoAVal = ChannelMap.servo_0 != 0 ? ch_vals[ChannelMap.servo_0] : 0;
+  int servoBVal = ChannelMap.servo_1 != 0 ? ch_vals[ChannelMap.servo_1] : 0;
+  int motorWVal = ChannelMap.motor_w != 0 ? ch_vals[ChannelMap.motor_w] : 0;
+
   int temp_min = RemoteConfig.servo_mins[0];
   int temp_max = RemoteConfig.servo_maxs[0];
 
@@ -294,15 +302,15 @@ void processController() {
 
 void processBoard() {
   /*
-  Serial.print("  R:\t");
-  Serial.print(motRSpeed);
   Serial.print("  L:\t");
   Serial.print(motLSpeed);
+  Serial.print("  R:\t");
+  Serial.print(motRSpeed);
   Serial.print("  W:\t");
   Serial.print(motWSpeed);
   Serial.print("  W2:\t");
-  Serial.print(motW2Speed);
-  Serial.print("  A:\t");
+  //Serial.print(motW2Speed);
+  //Serial.print("  A:\t");
   Serial.print(servo0Angle);
   Serial.print("  B:\t");
   Serial.println(servo1Angle);
@@ -317,9 +325,13 @@ void processBoard() {
     return;
   }
 
+  if (RemoteConfig.swap_lr_motors) {
+    int tmp = motRSpeed;
+    motRSpeed = motLSpeed;
+    motLSpeed = tmp;
+  }
   RobotBoard.motLSetSpeed(motLSpeed * RemoteConfig.motl_dir);
   RobotBoard.motRSetSpeed(motRSpeed * RemoteConfig.motr_dir);
-  
 
   if (BoardConfig.dc_servo) {
     RobotBoard.motWSeekPot(servo0Angle, RemoteConfig.motw_dir);

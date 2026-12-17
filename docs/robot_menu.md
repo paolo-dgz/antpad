@@ -40,7 +40,7 @@ in navigation menu the board will failsafe and no controller input will be relie
 while in servo mode the current editing EPA for the current editing servo will be sent in place of the controller input, swap to the other servo to allow controller input and check inveret/normal direction 
 all motor inputs will be live when in servo setting
 
-- up: edit servo 0/A/dc
+- up: edit servo 0/A/dc (default)
 - down: edit servo 1/B/dc
 - left: lower current endpoint
 - right: increase current endpoint
@@ -89,10 +89,10 @@ all motor inputs will be live when in servo setting
     - motor w pin will output motor w channel input
 - right: enable servo stretcher
     - now servo outputs will send 500-25000us pulse
-- left: dissable servo stretcher (default)
+- left: disable servo stretcher (default)
     - now servo outputs will send 1000-2000us pulse
 
-- B: restart robot (does not save)
+- B: restart robot (does not save)  
 - A: save and restart robot
 
 ### 5) to be implemented
